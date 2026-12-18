@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cheksiz Muhabbat — ASCII Yurak</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050507;
+            font-family: 'Inter', sans-serif;
+            color: #f4f4f5;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass {
+            background: rgba(12, 12, 16, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glow-text {
+            text-shadow: 0 0 18px rgba(255, 65, 40, 0.55), 0 0 36px rgba(255, 42, 42, 0.25);
+        }
+        /* Custom range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.15);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ff4522;
+            box-shadow: 0 0 10px rgba(255, 69, 34, 0.8);
+            cursor: pointer;
+        }
+        .fade-ui {
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        .ui-hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(10px);
+        }
+    </style>
+</head>
+<body class="relative select-none">
+
+    <!-- Full-screen ASCII Canvas -->
+    <canvas id="scene"></canvas>
+
+    <!-- Romantic Title & Message Overlay -->
+    <div id="textOverlay" class="pointer-events-none fixed inset-x-0 top-6 sm:top-10 flex flex-col items-center px-4 text-center fade-ui z-10">
+        <h1 id="displayTitle" class="text-2xl sm:text-4xl font-semibold tracking-wide text-white glow-text">
+            Abadiy Sevgi ∞
+        </h1>
+        <p id="displayMessage" class="mt-2 max-w-md text-xs sm:text-sm text-zinc-300/90 leading-relaxed">
+            Yuragim har bir urishida faqat seni eslaydi...
+        </p>
+    </div>
+
+    <!-- Subtle Live Stats Badge (Top-Left, hidden on very small screens) -->
+    <div id="statsBadge" class="hidden sm:flex fixed top-5 left-5 flex-col gap-0.5 text-[11px] mono text-zinc-400/80 pointer-events-none fade-ui z-10">
+        <div><span class="text-red-400">●</span> scene: <span id="statScene" class="text-zinc-200">draw</span></div>
+        <div>fill: <span id="statFill" class="text-zinc-200">0%</span> &nbsp;bpm: <span class="text-zinc-200">56</span></div>
+    </div>
+
+    <!-- Bottom Minimalist Glassmorphism Controls -->
+    <div id="controlsBar" class="fixed bottom-5 sm:bottom-7 inset-x-0 flex justify-center px-3 fade-ui z-20">
+        <div class="glass rounded-full px-2 py-2 flex items-center gap-1.5 sm:gap-2 shadow-2xl">
+            <button id="btnRestart" type="button" class="px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-white hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>Qaytadan</span>
+            </button>
+
+            <div class="w-px h-5 bg-white/15"></div>
+
+            <button id="btnSound" type="button" class="px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5">
+                <svg id="iconSoundOff" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+                <svg id="iconSoundOn" class="w-4 h-4 text-red-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Ovoz</span>
+            </button>
+
+            <div class="w-px h-5 bg-white/15"></div>
+
+            <button id="btnSettings" type="button" class="px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-white hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span>Sozlamalar</span>
+            </button>
+
+            <div class="w-px h-5 bg-white/15"></div>
+
+            <button id="btnClean" type="button" class="px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/10 active:scale-95 transition">
+                Toza ekran
+            </button>
+        </div>
+    </div>
+
+    <!-- Restore UI Button (visible only in Clean Screen mode) -->
+    <button id="btnRestoreUI" type="button" class="fixed bottom-5 right-5 glass px-4 py-2 rounded-full text-xs font-medium text-zinc-200 hover:text-white hidden z-30 shadow-lg">
+        Boshqaruvni ko'rsatish
+    </button>
+
+    <!-- Settings Modal Panel -->
+    <div id="settingsModal" class="fixed inset-0 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden z-40">
+        <div class="glass w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-white/15">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-semibold text-white">Sozlamalar</h2>
+                <button id="btnCloseSettings" type="button" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Title Input -->
+                <div>
+                    <label for="inputTitle" class="block text-xs font-medium text-zinc-300 mb-1.5">Sarlavha / Ismlar</label>
+                    <input id="inputTitle" type="text" value="Abadiy Sevgi ∞" maxlength="40"
+                           class="w-full rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-red-400 transition">
+                </div>
+
+                <!-- Love Message Input -->
+                <div>
+                    <label for="inputMessage" class="block text-xs font-medium text-zinc-300 mb-1.5">Sevgi izhori</label>
+                    <textarea id="inputMessage" rows="2" maxlength="120"
+                              class="w-full rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-red-400 transition resize-none">Yuragim har bir urishida faqat seni eslaydi...</textarea>
+                </div>
+
+                <!-- Toggle Text Visibility -->
+                <div class="flex items-center justify-between pt-1">
+                    <span class="text-sm text-zinc-200">Ekranda matnni ko'rsatish</span>
+                    <button id="toggleTextBtn" type="button" class="w-12 h-6 rounded-full bg-red-500 p-0.5 transition-colors flex items-center justify-end">
+                        <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+                    </button>
+                </div>
+
+                <!-- Speed Slider -->
+                <div class="pt-1">
+                    <div class="flex justify-between text-xs text-zinc-300 mb-2">
+                        <span>Animatsiya tezligi</span>
+                        <span id="speedLabel" class="text-red-400 font-medium">Sekin</span>
+                    </div>
+                    <input id="inputSpeed" type="range" min="1" max="3" step="1" value="1" class="w-full">
+                    <div class="flex justify-between text-[11px] text-zinc-500 mt-1">
+                        <span>Sekin</span>
+                        <span>O'rtacha</span>
+                        <span>Tez</span>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btnSaveSettings" type="button" class="mt-6 w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white text-sm font-semibold shadow-lg shadow-red-600/30 active:scale-95 transition">
+                Saqlash
+            </button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ==================== DOM ELEMENTS ====================
+            const canvas = document.getElementById('scene');
+            const ctx = canvas.getContext('2d');
+
+            const textOverlay = document.getElementById('textOverlay');
+            const displayTitle = document.getElementById('displayTitle');
+            const displayMessage = document.getElementById('displayMessage');
+            const statsBadge = document.getElementById('statsBadge');
+            const statScene = document.getElementById('statScene');
+            const statFill = document.getElementById('statFill');
+            const controlsBar = document.getElementById('controlsBar');
+            const btnRestoreUI = document.getElementById('btnRestoreUI');
+
+            const btnRestart = document.getElementById('btnRestart');
+            const btnSound = document.getElementById('btnSound');
+            const iconSoundOff = document.getElementById('iconSoundOff');
+            const iconSoundOn = document.getElementById('iconSoundOn');
+            const btnSettings = document.getElementById('btnSettings');
+            const btnClean = document.getElementById('btnClean');
+
+            const settingsModal = document.getElementById('settingsModal');
+            const btnCloseSettings = document.getElementById('btnCloseSettings');
+            const btnSaveSettings = document.getElementById('btnSaveSettings');
+            const inputTitle = document.getElementById('inputTitle');
+            const inputMessage = document.getElementById('inputMessage');
+            const toggleTextBtn = document.getElementById('toggleTextBtn');
+            const inputSpeed = document.getElementById('inputSpeed');
+            const speedLabel = document.getElementById('speedLabel');
+
+            // ==================== CHARACTER SETS ====================
+            const HEART_RIM_CHARS = ['&', '#', '8', '0', '9', '%', '&', '3', '7', '#', '5', '&'];
+            const HEART_FILL_CHARS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '&', '#', '%', '*', '+', '=', '/', 'x', 'o'];
+            const INF_CHARS = ['8', '0', '9', '7', '6', '4', '2', '1', '3', '5', '8', 'o', '*', '+', '='];
+            const EMBER_CHARS = ['*', '+', 'o', '0', '8', '•', '&'];
+
+            // ==================== TIMING & STATE ====================
+            const T_DRAW_END = 4.5;   // Phase 1: Drawing outline (~4.5s)
+            const T_FILL_END = 12.0;  // Phase 2: Liquid fill (~7.5s)
+            const BPM = 56;           // Calm heartbeat (56 BPM)
+            const BEAT_PERIOD = 60 / BPM; // ~1.071s per beat
+
+            let width = 0;
+            let height = 0;
+            let centerX = 0;
+            let centerY = 0;
+            let unitScale = 16;
+            let fontSize = 15;
+
+            let animTime = 0;
+            let lastTimestamp = 0;
+            let speedMultiplier = 0.85; // 1: Sekin (0.85), 2: O'rtacha (1.15), 3: Tez (1.5)
+            let lastBeatIndex = -1;
+            let showText = true;
+            let soundEnabled = false;
+            let audioCtx = null;
+
+            // Precomputed geometry
+            let heartPoints = [];
+            let infPoints = [];
+            let fillGrid = [];
+            let ripples = [];
+            let embers = [];
+
+            // ==================== MATH HELPERS ====================
+            function clamp(v, min, max) {
+                return v < min ? min : (v > max ? max : v);
+            }
+
+            function smoothstep(x) {
+                const t = clamp(x, 0, 1);
+                return t * t * (3 - 2 * t);
+            }
+
+            // Classic parametric Heart curve
+            function heartCurve(t) {
+                const sinT = Math.sin(t);
+                const x = 16 * sinT * sinT * sinT;
+                const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                return { x, y };
+            }
+
+            // Lemniscate of Bernoulli (Infinity ∞ curve)
+            function infinityCurve(t, a) {
+                const sinT = Math.sin(t);
+                const cosT = Math.cos(t);
+                const denom = 1 + sinT * sinT;
+                return {
+                    x: (a * cosT) / denom,
+                    y: (a * sinT * cosT) / denom - 1.2 // slight lift to nest nicely in the heart
+                };
+            }
+
+            // Ray-casting point-in-polygon check
+            function isInsidePolygon(x, y, poly) {
+                let inside = false;
+                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                    const xi = poly[i].x, yi = poly[i].y;
+                    const xj = poly[j].x, yj = poly[j].y;
+                    const intersect = ((yi > y) !== (yj > y)) &&
+                        (x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi);
+                    if (intersect) inside = !inside;
+                }
+                return inside;
+            }
+
+            // Double-beat "lub-dub" curve (0 to 1)
+            function heartbeatWave(phase) {
+                // First strong pulse (lub)
+                const lub = Math.exp(-Math.pow((phase - 0.14) / 0.065, 2));
+                // Second softer pulse (dub)
+                const dub = 0.62 * Math.exp(-Math.pow((phase - 0.30) / 0.055, 2));
+                return clamp(lub + dub, 0, 1);
+            }
+
+            // ==================== WEB AUDIO (SUBTLE HEARTBEAT) ====================
+            function initAudio() {
+                try {
+                    if (!audioCtx) {
+                        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                        if (AudioContextClass) {
+                            audioCtx = new AudioContextClass();
+                        }
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                } catch (e) {
+                    // Fail silently if audio is restricted
+                }
+            }
+
+            function playThump(gainPeak, freqStart, delay) {
+                if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                try {
+                    const now = audioCtx.currentTime + delay;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freqStart, now);
+                    osc.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } catch (e) {
+                    // Ignore audio scheduling errors
+                }
+            }
+
+            function triggerHeartbeatSound() {
+                playThump(0.18, 82, 0);     // Lub
+                playThump(0.11, 68, 0.20);  // Dub
+            }
+
+            // ==================== GEOMETRY BUILDER ====================
+            function buildGeometry() {
+                // 1. Heart contour points
+                heartPoints = [];
+                const hSteps = 120;
+                let minY = Infinity, maxY = -Infinity;
+                for (let i = 0; i < hSteps; i++) {
+                    const t = (i / hSteps) * Math.PI * 2;
+                    const p = heartCurve(t);
+                    if (p.y < minY) minY = p.y;
+                    if (p.y > maxY) maxY = p.y;
+                    heartPoints.push({
+                        x: p.x,
+                        y: p.y,
+                        char: HEART_RIM_CHARS[i % HEART_RIM_CHARS.length]
+                    });
+                }
+
+                // 2. Infinity loop points inside the heart
+                infPoints = [];
+                const iSteps = 104;
+                const infAmplitude = 15.2;
+                for (let i = 0; i < iSteps; i++) {
+                    const t = (i / iSteps) * Math.PI * 2;
+                    const p = infinityCurve(t, infAmplitude);
+                    infPoints.push({
+                        x: p.x,
+                        y: p.y,
+                        char: INF_CHARS[i % INF_CHARS.length]
+                    });
+                }
+
+                // 3. Inside fill grid (spacious so large digits are crisp)
+                fillGrid = [];
+                const stepX = 1.48;
+                const stepY = 1.72;
+                for (let y = minY + 0.8; y <= maxY - 0.8; y += stepY) {
+                    for (let x = -15.5; x <= 15.5; x += stepX) {
+                        if (isInsidePolygon(x, y, heartPoints)) {
+                            const normY = (y - minY) / (maxY - minY); // 0 = top, 1 = bottom
+                            const distFromCenter = Math.hypot(x / 16, y / 15);
+                            fillGrid.push({
+                                x,
+                                y,
+                                normY,
+                                dist: distFromCenter,
+                                seed: Math.random(),
+                                charIdx: Math.floor(Math.random() * HEART_FILL_CHARS.length)
+                            });
+                        }
+                    }
+                }
+            }
+
+            // ==================== RESPONSIVE RESIZE ====================
+            function resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                centerX = width * 0.5;
+                centerY = height * 0.52;
+
+                // Scale heart to fit gracefully on both mobile portrait and desktop landscape
+                const maxHeartW = width * 0.84;
+                const maxHeartH = height * 0.60;
+                unitScale = Math.min(maxHeartW / 34, maxHeartH / 32);
+
+                // Crisp, large bold monospace digits (14px - 19px)
+                fontSize = clamp(Math.round(unitScale * 0.92), 14, 19);
+            }
+
+            // ==================== PARTICLES ====================
+            function spawnEmber() {
+                if (heartPoints.length === 0) return;
+                const hp = heartPoints[Math.floor(Math.random() * heartPoints.length)];
+                const startX = centerX + hp.x * unitScale;
+                const startY = centerY + hp.y * unitScale;
+                embers.push({
+                    x: startX + (Math.random() - 0.5) * 10,
+                    y: startY + (Math.random() - 0.5) * 10,
+                    vx: (Math.random() - 0.5) * 28,
+                    vy: -24 - Math.random() * 44,
+                    life: 1.0,
+                    decay: 0.35 + Math.random() * 0.35,
+                    char: EMBER_CHARS[Math.floor(Math.random() * EMBER_CHARS.length)]
+                });
+            }
+
+            function spawnRipple() {
+                ripples.push({
+                    age: 0,
+                    maxAge: 1.85
+                });
+            }
+
+            // ==================== MAIN RENDER LOOP ====================
+            function render(timestamp) {
+                if (!lastTimestamp) lastTimestamp = timestamp;
+                const rawDt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+                lastTimestamp = timestamp;
+
+                const dt = rawDt * speedMultiplier;
+                animTime += dt;
+
+                // Clear canvas with deep dark background
+                ctx.fillStyle = '#050507';
+                ctx.fillRect(0, 0, width, height);
+
+                // Determine phases
+                const drawProg = smoothstep(animTime / T_DRAW_END);
+                const fillProg = animTime > T_DRAW_END
+                    ? smoothstep((animTime - T_DRAW_END) / (T_FILL_END - T_DRAW_END))
+                    : 0;
+                const isPulsing = animTime >= T_FILL_END;
+
+                // Heartbeat calculation (56 BPM)
+                let beatVal = 0;
+                let pulseScale = 1.0;
+                if (isPulsing) {
+                    const beatTime = animTime - T_FILL_END;
+                    const currentBeatIndex = Math.floor(beatTime / BEAT_PERIOD);
+                    const beatPhase = (beatTime % BEAT_PERIOD) / BEAT_PERIOD;
+                    beatVal = heartbeatWave(beatPhase);
+                    pulseScale = 1.0 + beatVal * 0.055;
+
+                    if (currentBeatIndex > lastBeatIndex) {
+                        lastBeatIndex = currentBeatIndex;
+                        spawnRipple();
+                        for (let k = 0; k < 4; k++) spawnEmber();
+                        triggerHeartbeatSound();
+                    }
+                }
+
+                // Update subtle stats badge
+                if (statScene && statFill) {
+                    statScene.textContent = !isPulsing ? (fillProg > 0 ? 'fill' : 'draw') : 'pulse';
+                    statFill.textContent = Math.round(fillProg * 100) + '%';
+                }
+
+                const curScale = unitScale * pulseScale;
+
+                // Set crisp bold monospace font
+                ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // 0. Soft radial ambient glow behind the heart
+                const ambientAlpha = 0.06 + fillProg * 0.08 + beatVal * 0.07;
+                const ambientGrad = ctx.createRadialGradient(
+                    centerX, centerY, unitScale * 2,
+                    centerX, centerY, unitScale * 22
+                );
+                ambientGrad.addColorStop(0, `rgba(255, 55, 25, ${ambientAlpha})`);
+                ambientGrad.addColorStop(0.55, `rgba(255, 30, 10, ${ambientAlpha * 0.35})`);
+                ambientGrad.addColorStop(1, 'rgba(5, 5, 7, 0)');
+                ctx.fillStyle = ambientGrad;
+                ctx.fillRect(0, 0, width, height);
+
+                // 1. Expanding ripple rings (Phase 3)
+                for (let i = ripples.length - 1; i >= 0; i--) {
+                    const r = ripples[i];
+                    r.age += dt;
+                    if (r.age >= r.maxAge) {
+                        ripples.splice(i, 1);
+                        continue;
+                    }
+                    const p = r.age / r.maxAge;
+                    const alpha = (1 - p) * 0.42;
+                    const rScale = curScale * (1.03 + p * 0.44);
+                    ctx.shadowColor = '#ff3b1f';
+                    ctx.shadowBlur = 10 * (1 - p);
+                    ctx.fillStyle = `rgba(255, 105, 55, ${alpha})`;
+                    for (let j = 0; j < heartPoints.length; j += 5) {
+                        const hp = heartPoints[j];
+                        ctx.fillText(j % 10 === 0 ? '&' : '*', centerX + hp.x * rScale, centerY + hp.y * rScale);
+                    }
+                }
+
+                // 2. Liquid Fill inside Heart (Phase 2 & 3)
+                if (fillProg > 0) {
+                    const levelY = 1 - fillProg; // 1 (bottom) -> 0 (top)
+                    ctx.shadowColor = '#ff2a2a';
+                    ctx.shadowBlur = 14 + beatVal * 10;
+
+                    for (let i = 0; i < fillGrid.length; i++) {
+                        const cell = fillGrid[i];
+                        const wave = Math.sin(cell.x * 0.36 + animTime * 2.6) * 0.036 * (1 - fillProg);
+                        if (cell.normY >= levelY + wave) {
+                            const nearSurface = Math.abs(cell.normY - (levelY + wave)) < 0.08 && fillProg < 0.99;
+                            const flicker = 0.82 + 0.18 * Math.sin(animTime * 4.5 + cell.seed * 18);
+                            const brightness = nearSurface ? 1.0 : clamp((0.62 + 0.32 * (1 - cell.dist * 0.45) + 0.22 * beatVal) * flicker, 0.35, 1);
+
+                            if (nearSurface) {
+                                ctx.fillStyle = `rgba(255, 220, 170, ${brightness})`;
+                            } else {
+                                const r = 255;
+                                const g = Math.floor(62 + 74 * Math.max(0, 1 - cell.dist));
+                                const b = Math.floor(24 + 28 * Math.max(0, 1 - cell.dist));
+                                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${brightness})`;
+                            }
+
+                            const chIdx = (cell.charIdx + Math.floor(animTime * 2.2 + cell.seed * 12)) % HEART_FILL_CHARS.length;
+                            ctx.fillText(HEART_FILL_CHARS[chIdx], centerX + cell.x * curScale, centerY + cell.y * curScale);
+                        }
+                    }
+                }
+
+                // 3. Heart Outline (Phase 1, 2 & 3)
+                const maxHeartIdx = Math.floor(heartPoints.length * drawProg);
+                for (let i = 0; i < maxHeartIdx; i++) {
+                    const hp = heartPoints[i];
+                    const isDrawingTip = (i >= maxHeartIdx - 3 && drawProg < 1);
+                    if (isDrawingTip) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.shadowColor = '#ffaa66';
+                        ctx.shadowBlur = 28;
+                    } else {
+                        const g = Math.floor(85 + 48 * beatVal);
+                        ctx.fillStyle = `rgba(255, ${g}, 42, 0.98)`;
+                        ctx.shadowColor = '#ff2a2a';
+                        ctx.shadowBlur = 18 + beatVal * 12;
+                    }
+                    ctx.fillText(hp.char, centerX + hp.x * curScale, centerY + hp.y * curScale);
+                }
+
+                // 4. Infinity Symbol (∞) with Orbiting White Comets
+                const maxInfIdx = Math.floor(infPoints.length * drawProg);
+                const comet1 = (animTime * 0.24) % 1;
+                const comet2 = (comet1 + 0.5) % 1;
+
+                for (let i = 0; i < maxInfIdx; i++) {
+                    const ip = infPoints[i];
+                    const norm = i / infPoints.length;
+
+                    let d1 = Math.abs(norm - comet1);
+                    if (d1 > 0.5) d1 = 1 - d1;
+                    let d2 = Math.abs(norm - comet2);
+                    if (d2 > 0.5) d2 = 1 - d2;
+
+                    const boost = Math.max(
+                        Math.exp(-Math.pow(d1 / 0.085, 2)),
+                        Math.exp(-Math.pow(d2 / 0.085, 2))
+                    );
+
+                    const isDrawingTip = (i >= maxInfIdx - 3 && drawProg < 1);
+                    ctx.shadowColor = boost > 0.35 || isDrawingTip ? '#ffffff' : '#cfe8ff';
+                    ctx.shadowBlur = isDrawingTip ? 30 : (14 + boost * 26);
+
+                    if (boost > 0.55 || isDrawingTip) {
+                        ctx.fillStyle = '#ffffff';
+                    } else {
+                        ctx.fillStyle = `rgba(232, 244, 255, ${0.86 + 0.14 * boost})`;
+                    }
+
+                    const ch = boost > 0.65 ? '8' : ip.char;
+                    ctx.fillText(ch, centerX + ip.x * curScale, centerY + ip.y * curScale);
+                }
+
+                // 5. Rising Warm Ember Sparks (Phase 3)
+                if (isPulsing && embers.length < 28 && Math.random() < 0.2) {
+                    spawnEmber();
+                }
+                ctx.shadowColor = '#ff5522';
+                ctx.shadowBlur = 14;
+                for (let i = embers.length - 1; i >= 0; i--) {
+                    const e = embers[i];
+                    e.x += e.vx * dt;
+                    e.y += e.vy * dt;
+                    e.life -= e.decay * dt;
+                    if (e.life <= 0) {
+                        embers.splice(i, 1);
+                        continue;
+                    }
+                    ctx.fillStyle = `rgba(255, 175, 105, ${clamp(e.life, 0, 1)})`;
+                    ctx.fillText(e.char, e.x, e.y);
+                }
+
+                // Reset shadowBlur for clean next frame
+                ctx.shadowBlur = 0;
+
+                requestAnimationFrame(render);
+            }
+
+            // ==================== ACTIONS & UI EVENTS ====================
+            function restartAnimation() {
+                animTime = 0;
+                lastBeatIndex = -1;
+                ripples = [];
+                embers = [];
+            }
+
+            btnRestart.addEventListener('click', restartAnimation);
+
+            btnSound.addEventListener('click', function () {
+                soundEnabled = !soundEnabled;
+                if (soundEnabled) {
+                    initAudio();
+                    iconSoundOff.classList.add('hidden');
+                    iconSoundOn.classList.remove('hidden');
+                    btnSound.classList.remove('text-zinc-300');
+                    btnSound.classList.add('text-white');
+                    triggerHeartbeatSound();
+                } else {
+                    iconSoundOff.classList.remove('hidden');
+                    iconSoundOn.classList.add('hidden');
+                    btnSound.classList.add('text-zinc-300');
+                    btnSound.classList.remove('text-white');
+                }
+            });
+
+            btnSettings.addEventListener('click', function () {
+                settingsModal.classList.remove('hidden');
+            });
+
+            btnCloseSettings.addEventListener('click', function () {
+                settingsModal.classList.add('hidden');
+            });
+
+            settingsModal.addEventListener('click', function (e) {
+                if (e.target === settingsModal) {
+                    settingsModal.classList.add('hidden');
+                }
+            });
+
+            toggleTextBtn.addEventListener('click', function () {
+                showText = !showText;
+                if (showText) {
+                    toggleTextBtn.classList.remove('bg-zinc-600', 'justify-start');
+                    toggleTextBtn.classList.add('bg-red-500', 'justify-end');
+                } else {
+                    toggleTextBtn.classList.remove('bg-red-500', 'justify-end');
+                    toggleTextBtn.classList.add('bg-zinc-600', 'justify-start');
+                }
+            });
+
+            inputSpeed.addEventListener('input', function () {
+                const val = Number(inputSpeed.value);
+                if (val === 1) {
+                    speedLabel.textContent = 'Sekin';
+                    speedMultiplier = 0.85;
+                } else if (val === 2) {
+                    speedLabel.textContent = "O'rtacha";
+                    speedMultiplier = 1.15;
+                } else {
+                    speedLabel.textContent = 'Tez';
+                    speedMultiplier = 1.5;
+                }
+            });
+
+            btnSaveSettings.addEventListener('click', function () {
+                const titleVal = inputTitle.value.trim();
+                const msgVal = inputMessage.value.trim();
+                displayTitle.textContent = titleVal || 'Abadiy Sevgi ∞';
+                displayMessage.textContent = msgVal || '';
+                if (showText) {
+                    textOverlay.classList.remove('ui-hidden');
+                } else {
+                    textOverlay.classList.add('ui-hidden');
+                }
+                settingsModal.classList.add('hidden');
+            });
+
+            btnClean.addEventListener('click', function () {
+                controlsBar.classList.add('ui-hidden');
+                statsBadge.classList.add('ui-hidden');
+                textOverlay.classList.add('ui-hidden');
+                btnRestoreUI.classList.remove('hidden');
+            });
+
+            btnRestoreUI.addEventListener('click', function () {
+                controlsBar.classList.remove('ui-hidden');
+                statsBadge.classList.remove('ui-hidden');
+                if (showText) {
+                    textOverlay.classList.remove('ui-hidden');
+                }
+                btnRestoreUI.classList.add('hidden');
+            });
+
+            window.addEventListener('resize', resize);
+
+            // ==================== INITIALIZE ====================
+            buildGeometry();
+            resize();
+            requestAnimationFrame(render);
+        })();
+    </script>
+</body>
+</html>
